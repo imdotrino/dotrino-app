@@ -13,38 +13,49 @@ import com.dotrino.sdk.VaultNotice
  * EL ANCLA DE LA BITÁCORA, guardada en este teléfono (vault ≥ 0.104.0).
  *
  * La bóveda sella cada pocas horas la cabeza de su bitácora y la manda, callada, a quien
- * aprueba. Este teléfono guarda la última de cada cuenta: si llega una con menos entradas, o
- * con las mismas y otra cabeza, alguien cortó o reescribió el final de la bitácora en esa
- * máquina, y eso es justo lo que la cadena sola no deja ver. Entonces se avisa, una vez por
- * ancla distinta, y la buena (la vieja) se queda guardada.
+ * aprueba. Este teléfono guarda la última DE CADA BÓVEDA de cada cuenta: si llega una con menos
+ * entradas, o con las mismas y otra cabeza, alguien cortó o reescribió el final de la bitácora
+ * en esa máquina, y eso es justo lo que la cadena sola no deja ver. Entonces se avisa, una vez
+ * por ancla distinta, y la buena (la vieja) se queda guardada.
+ *
+ * Por bóveda, no por cuenta: cada bóveda de una cuenta lleva su propia bitácora con su propio
+ * contador. Guardando una por cuenta, el ancla de una hermana contra la de otra avisaba de un
+ * corte que no existía (2026-12-06, «Your vault lost records»).
  */
 object LogAnchors {
     private const val TAG = "LogAnchors"
     private const val PREFS = "log-anchors"
 
     /**
-     * Compara el ancla más nueva de [notices] con la guardada de [accountId]. Devuelve el
-     * veredicto de [LogAnchor.compare], o `null` si la bóveda no mandó ninguna.
+     * Compara el ancla más nueva de cada bóveda de [notices] con la guardada de esa bóveda en
+     * [accountId]. Devuelve el veredicto de [LogAnchor.compare] por bóveda (vacío si no vino ninguna).
      */
-    fun check(ctx: Context, accountId: String, notices: List<VaultNotice>): String? {
-        val next = LogAnchor.latest(notices) ?: return null
-        val seq = next.logSeq ?: return null
-        val head = next.head ?: return null
+    fun check(ctx: Context, accountId: String, notices: List<VaultNotice>): Map<String, String> {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val kept = prefs.getString(accountId, null)?.split('|')
-        val verdict = LogAnchor.compare(kept?.getOrNull(0)?.toLongOrNull(), kept?.getOrNull(1), seq, head)
-        if (LogAnchor.isAlarm(verdict)) {
-            val alarmKey = "alarm:$accountId"
-            val incoming = "$seq|$head"
-            if (prefs.getString(alarmKey, null) != incoming) {
-                Log.w(TAG, "account $accountId: log anchor $verdict (kept ${kept?.getOrNull(0)}, got $seq)")
-                prefs.edit().putString(alarmKey, incoming).apply()
-                notifyCut(ctx)
-            }
-        } else if (verdict != LogAnchor.SAME) {
-            prefs.edit().putString(accountId, "$seq|$head").apply()
+        // Lo que se guardó por cuenta, antes de saber de qué bóveda era cada ancla, no se puede
+        // comparar con nada: fuera.
+        if (prefs.contains(accountId) || prefs.contains("alarm:$accountId")) {
+            prefs.edit().remove(accountId).remove("alarm:$accountId").apply()
         }
-        return verdict
+        return LogAnchor.latestByVault(notices).mapNotNull { (vault, next) ->
+            val seq = next.logSeq ?: return@mapNotNull null
+            val head = next.head ?: return@mapNotNull null
+            val key = "$accountId|$vault"
+            val kept = prefs.getString(key, null)?.split('|')
+            val verdict = LogAnchor.compare(kept?.getOrNull(0)?.toLongOrNull(), kept?.getOrNull(1), seq, head)
+            if (LogAnchor.isAlarm(verdict)) {
+                val alarmKey = "alarm:$key"
+                val incoming = "$seq|$head"
+                if (prefs.getString(alarmKey, null) != incoming) {
+                    Log.w(TAG, "account $accountId, vault $vault: log anchor $verdict (kept ${kept?.getOrNull(0)}, got $seq)")
+                    prefs.edit().putString(alarmKey, incoming).apply()
+                    notifyCut(ctx)
+                }
+            } else if (verdict != LogAnchor.SAME) {
+                prefs.edit().putString(key, "$seq|$head").apply()
+            }
+            vault to verdict
+        }.toMap()
     }
 
     private fun notifyCut(ctx: Context) {
