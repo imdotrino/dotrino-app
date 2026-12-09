@@ -19,8 +19,10 @@ final class LiveVaultUITests: XCTestCase {
     private var web: XCUIElement { app.webViews.firstMatch }
 
     func testAddsAVaultAndApprovesItsRequests() throws {
-        let invite = try XCTUnwrap(env["LIVE_INVITE"], "set TEST_RUNNER_LIVE_INVITE")
-        let codeUrl = try XCTUnwrap(env["LIVE_CODE_URL"], "set TEST_RUNNER_LIVE_CODE_URL")
+        // Live: it needs a vault's invitation. Without it, it is skipped (like the review recording).
+        guard let invite = env["LIVE_INVITE"], let codeUrl = env["LIVE_CODE_URL"] else {
+            throw XCTSkip("live vault: set TEST_RUNNER_LIVE_INVITE and TEST_RUNNER_LIVE_CODE_URL")
+        }
         app.launch()
         tab(3)
         pause(3)
