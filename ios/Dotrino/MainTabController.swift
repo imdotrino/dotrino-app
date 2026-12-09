@@ -25,17 +25,17 @@ final class MainTabController: UIViewController, WKNavigationDelegate, WKUIDeleg
     /// en Pedidos: no hay un alta «nativa» aparte.
     static let addAccount = URL(string: "https://vault.dotrino.com/d")!
 
-    /// Lo que la app abre por dentro: SUS páginas (las de sus pestañas y la identidad) y names, que
-    /// dentro de la app oculta sus pagos. El resto del ecosistema —las otras apps del catálogo— va
-    /// a Safari: cada una trae su moneda de apoyo, y App Review no admite donaciones ni ventas
-    /// dentro de la app (3.1.1 / 3.2.2, 2026-10-15). Los iframes (identidad, almacén) no pasan por
-    /// aquí: se cargan donde estén.
-    static let ownHosts: Set<String> = ["dotrino.com", "profile.dotrino.com", "vault.dotrino.com", "id.dotrino.com", "names.dotrino.com"]
+    /// Lo que la app abre por dentro: SUS páginas (las de sus pestañas y la identidad), que dentro
+    /// de la app ocultan sus pagos. El resto del ecosistema no se abre, tampoco en Safari: fuera de
+    /// la app cada página trae su moneda con Ko-fi (CONVENCIONES §16.5; App Review 2.1(b) el
+    /// 2026-10-15 y 2.5.19 el 2026-12-09). La regla es la de dotrino-native (DotrinoWebRoute).
+    static let ownHosts: Set<String> = DotrinoWebRoute.ownHosts.union(["dotrino.com"])
 
-    static func isInside(_ url: URL) -> Bool {
-        guard url.scheme == "https", let h = url.host else { return false }
-        return ownHosts.contains(h)
+    static func route(_ url: URL, mainFrame: Bool = true) -> DotrinoWebRoute.Route {
+        DotrinoWebRoute.route(url, mainFrame: mainFrame, own: ownHosts)
     }
+
+    static func isInside(_ url: URL) -> Bool { route(url) == .inside }
 
     private enum Tab: Int { case home, profile, vault, approvals }
 
@@ -267,16 +267,16 @@ final class MainTabController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     // MARK: WKNavigationDelegate
 
-    // Fuera del ecosistema → Safari. Los iframes (la identidad) se cargan donde estén.
+    // Sus páginas dentro; fuera del ecosistema → Safari; el resto de Dotrino, en ningún sitio.
+    // Iframes, solo del ecosistema (la identidad, el almacén).
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = navigationAction.request.url, navigationAction.targetFrame?.isMainFrame ?? true else {
-            decisionHandler(.allow); return
-        }
-        if Self.isInside(url) || url.scheme == "about" || url.scheme == "blob" || url.scheme == "data" {
-            decisionHandler(.allow)
-        } else {
-            UIApplication.shared.open(url)
+        guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+        switch Self.route(url, mainFrame: navigationAction.targetFrame?.isMainFrame ?? true) {
+        case .inside: decisionHandler(.allow)
+        case .safari: UIApplication.shared.open(url); decisionHandler(.cancel)
+        case .blocked:
+            log.info("not opened: \(url.host ?? "", privacy: .public)")
             decisionHandler(.cancel)
         }
     }
@@ -306,7 +306,11 @@ final class MainTabController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = navigationAction.request.url {
-            if Self.isInside(url) { web.load(URLRequest(url: url)) } else { UIApplication.shared.open(url) }
+            switch Self.route(url) {
+            case .inside: web.load(URLRequest(url: url))
+            case .safari: UIApplication.shared.open(url)
+            case .blocked: log.info("not opened: \(url.host ?? "", privacy: .public)")
+            }
         }
         return nil
     }

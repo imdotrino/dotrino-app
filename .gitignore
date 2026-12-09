@@ -16,3 +16,8 @@ ios/Dotrino.xcodeproj/
 ios/build/
 DerivedData/
 xcuserdata/
+# Los genera xcodegen desde ios/project.yml (como en dotrino-songbook): no van en git.
+ios/Dotrino/Info.plist
+ios/Dotrino/Dotrino.entitlements
+ios/NotificationService/Info.plist
+ios/NotificationService/NotificationService.entitlements

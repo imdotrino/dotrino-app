@@ -16,12 +16,12 @@ settings:
     DEVELOPMENT_TEAM: P7G853375S
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: 0.4.34
-    CURRENT_PROJECT_VERSION: 17
+    CURRENT_PROJECT_VERSION: 18
 packages:
   # La librería nativa del ecosistema (repo dotrino-native): cripto, cable, cuentas, almacén.
   DotrinoNative:
     url: https://github.com/imdotrino/dotrino-native
-    from: 0.55.0
+    from: 0.64.0
 targets:
   Dotrino:
     type: application

@@ -51,12 +51,15 @@ struct ApprovalsView: View {
             content(now: Int64(ctx.date.timeIntervalSince1970 * 1000))
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            // La barra del ecosistema (dotrino-native). Sus enlaces a *.dotrino.com se abren
-            // DENTRO de la app, como toda página del ecosistema; el resto (Ko-fi, Discord), fuera.
+            // La barra del ecosistema (dotrino-native). Sus enlaces a las páginas de la app se abren
+            // DENTRO; lo de fuera de Dotrino (Discord), en Safari; el resto de Dotrino, en ningún sitio.
             DotrinoTopbar(repo: "imdotrino/dotrino-app", showProfile: false) // Pedidos is of EVERY profile of the phone
                 .environment(\.openURL, OpenURLAction { url in
-                    guard let h = url.host, h == "dotrino.com" || h.hasSuffix(".dotrino.com") else { return .systemAction }
-                    onOpen(url); return .handled
+                    switch MainTabController.route(url) {
+                    case .inside: onOpen(url); return .handled
+                    case .safari: return .systemAction
+                    case .blocked: return .discarded
+                    }
                 })
         }
         .background(Palette.bg.ignoresSafeArea())
