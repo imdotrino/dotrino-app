@@ -18,10 +18,10 @@ settings:
     MARKETING_VERSION: 0.4.34
     CURRENT_PROJECT_VERSION: 18
 packages:
-  # La librería nativa del ecosistema (repo dotrino-native): cripto, cable, cuentas, almacén.
+  # La librería nativa del ecosistema (repo dotrino-native): cripto, cable, cuentas, almacén. Como
+  # submódulo en ../native, igual que las demás apps: la versión es la que fija el submódulo.
   DotrinoNative:
-    url: https://github.com/imdotrino/dotrino-native
-    from: 0.64.0
+    path: ../native
 targets:
   Dotrino:
     type: application
@@ -135,10 +135,13 @@ targets:
     type: bundle.ui-testing
     platform: iOS
     sources: [DotrinoUITests]
+    dependencies:
+      - target: Dotrino
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.dotrino.app.uitests
+        TEST_TARGET_NAME: Dotrino
 
 schemes:
   Dotrino:
@@ -146,7 +149,8 @@ schemes:
       targets:
         Dotrino: all
     test:
-      targets: [DotrinoTests]
+      # Las pruebas de interfaz también: la de la norma de la tienda va aquí (CONVENCIONES §16.6).
+      targets: [DotrinoTests, DotrinoUITests]
   DotrinoUITests:
     build:
       targets:
