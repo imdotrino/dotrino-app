@@ -71,6 +71,8 @@
 "notif_needs_root_title" = "Your vault has an update waiting";
 "notif_needs_root_device_title" = "%@ has an update waiting";
 "notif_needs_root_body" = "%@ needs administrator rights: install it by hand on that machine.";
+"notif_contested_title" = "Two devices answered your invitation";
+"notif_contested_body" = "It was cancelled and neither got in. Create a new invitation.";
 "err_accounts_file" = "Could not read this phone's list of accounts (%1$@).";
 "ok" = "OK";
 /* Barra nativa de Pedidos: mismos textos que <dotrino-support>. */

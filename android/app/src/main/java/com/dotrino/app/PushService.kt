@@ -44,7 +44,6 @@ class PushService : FirebaseMessagingService() {
         private const val PREFS = "push"
         private const val KEY_TOKEN = "fcmToken"
         private const val KEY_SHOWN = "shownNotices"
-        private const val EV_NEEDS_ROOT = "update-needs-root"
 
         fun savedToken(ctx: Context): String? = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TOKEN, null)
 
@@ -97,24 +96,15 @@ class PushService : FirebaseMessagingService() {
         }
 
         /**
-         * LA BÓVEDA (O UN APARATO DEL ACTA) SE ACTUALIZÓ, o tiene una versión que no puede
-         * instalar sola (vaultd ≥ 0.147.0). No pide nada: lo cuenta. Va en su propio aviso, para no pisar el de un pedido que siga esperando.
+         * UN AVISO DE LA BÓVEDA: se actualizó (ella o un aparato del acta), hay una versión que no
+         * puede instalar sola (vaultd ≥ 0.147.0), o se canceló un emparejamiento disputado. No pide
+         * nada: lo cuenta. Va en su propio aviso, para no pisar el de un pedido que siga esperando.
+         * Qué dice cada uno: [NoticeRule.message].
          */
         fun notifyUpdated(ctx: Context, notice: VaultNotice) {
             if (!NoticeRule.announces(notice.ev)) return
             ensureChannel(ctx)
-            // QUIÉN: la bóveda, o un aparato del acta (un agente) que se nombra por su etiqueta
-            // o su ID. QUÉ: ya se actualizó, o hay una versión que no puede instalar sola
-            // porque necesita permisos de administrador (`update-needs-root`).
-            val device = notice.device
-            val needsRoot = notice.ev == EV_NEEDS_ROOT
-            val title = when {
-                needsRoot && device != null -> ctx.getString(R.string.notif_needs_root_device_title, device)
-                needsRoot -> ctx.getString(R.string.notif_needs_root_title)
-                device != null -> ctx.getString(R.string.notif_updated_device_title, device)
-                else -> ctx.getString(R.string.notif_updated_title)
-            }
-            val body = ctx.getString(if (needsRoot) R.string.notif_needs_root_body else R.string.notif_updated_body, notice.version)
+            val (title, body) = NoticeRule.message(MoveText.of(ctx), notice)
             val open = Intent(ctx, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP }
             val pi = PendingIntent.getActivity(ctx, 2, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val n = NotificationCompat.Builder(ctx, CHANNEL)
@@ -127,7 +117,7 @@ class PushService : FirebaseMessagingService() {
                 .setAutoCancel(true)
                 .setContentIntent(pi)
                 .build()
-            try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1002, n) } catch (_: SecurityException) {}
+            try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NoticeRule.notificationId(notice.ev), n) } catch (_: SecurityException) {}
         }
 
         /**

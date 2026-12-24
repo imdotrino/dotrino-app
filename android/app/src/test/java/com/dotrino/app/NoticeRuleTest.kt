@@ -29,6 +29,41 @@ class NoticeRuleTest {
         assertFalse(NoticeRule.announces("delivered"))
     }
 
+    private val words = MoveText.Strings { id, args ->
+        String.format(mapOf(
+            R.string.notif_updated_title to "Tu bóveda se actualizó",
+            R.string.notif_updated_body to "Ahora corre la %1\$s.",
+            R.string.notif_contested_title to "Dos aparatos respondieron a tu invitación",
+            R.string.notif_contested_body to "Se canceló y ninguno entró. Genera otra invitación.",
+            R.string.notif_nothing_title to "Novedades en tu bóveda",
+            R.string.notif_nothing_body to "No hay nada que aprobar. Toca para ver.",
+        ).getValue(id), *args)
+    }
+
+    @Test fun aContestedPairingSaysWhatHappened() {
+        // As it comes in the sealed subject: no version and no devices.
+        val n = VaultNotice(id = "p", ev = "pairing-contested", version = "", from = "", ts = 1)
+        assertTrue(NoticeRule.announces(n.ev))
+        assertEquals(NoticeRule.Message("Dos aparatos respondieron a tu invitación", "Se canceló y ninguno entró. Genera otra invitación."),
+            NoticeRule.message(words, n))
+    }
+
+    @Test fun anUnknownNoticeDoesNotSayItWasUpdated() {
+        for (ev in listOf("answered", "log-anchor", "something-new")) {
+            assertEquals(NoticeRule.Message("Novedades en tu bóveda", "No hay nada que aprobar. Toca para ver."),
+                NoticeRule.message(words, notice("x", ev, 1)))
+        }
+    }
+
+    @Test fun anUpdateStillSaysItWasUpdated() {
+        assertEquals(NoticeRule.Message("Tu bóveda se actualizó", "Ahora corre la 1.0.0."), NoticeRule.message(words, updated))
+    }
+
+    @Test fun anIncidentDoesNotReplaceAnUpdateOrARequest() {
+        val ids = listOf(1001, NoticeRule.notificationId("updated"), NoticeRule.notificationId("pairing-contested"), NoticeRule.notificationId("something-new"))
+        assertEquals(ids.size, ids.toSet().size)
+    }
+
     @Test fun updatesAreNotified() {
         for (ev in listOf("updated", "update-needs-root")) {
             assertTrue(NoticeRule.announces(ev))

@@ -40,7 +40,10 @@ final class NotificationService: UNNotificationServiceExtension {
             // SIN PEDIDOS Y CON UNA NOTICIA NUEVA: el timbre era para contarla («tu bóveda se
             // actualizó», o tiene una versión que no puede instalar sola; vaultd ≥ 0.147.0), no para pedir nada. Con pedidos, mandan los pedidos.
             if let n = subject.flatMap(VaultRing.notice) { Self.markShown(n.id) }
-            let updated = Self.freshUpdate(notices)
+            // An incident keeps the alert: a piece of news from the list does not replace it, and
+            // stays unshown for the next ring.
+            let contested = subject.flatMap(VaultRing.notice)?.ev == NoticeRule.evContested
+            let updated = contested ? nil : Self.freshUpdate(notices)
             if !items.isEmpty || updated != nil { c.sound = sound; c.interruptionLevel = level }
             if items.isEmpty, let updated {
                 Self.describe(updated, into: c)
@@ -83,8 +86,6 @@ final class NotificationService: UNNotificationServiceExtension {
         return args.isEmpty ? f : String(format: f, arguments: args)
     }
 
-    static let evNeedsRoot = "update-needs-root"
-
     /// El asunto sellado del timbre, abierto con la llave de alguna cuenta de este teléfono.
     /// Y el nombre de esa cuenta, que va en el subtítulo.
     static func subject(_ sealed: String?) -> (JSON, String)? {
@@ -115,14 +116,12 @@ final class NotificationService: UNNotificationServiceExtension {
         c.interruptionLevel = .passive
     }
 
-    /// Un aviso en la alerta. QUIÉN: la bóveda, o un aparato del acta que se nombra por su
-    /// etiqueta o su ID. QUÉ: se actualizó o necesita permisos de administrador. `delivered`
-    /// no se dice (`NoticeRule`).
+    /// Un aviso en la alerta. Qué dice cada uno: `NoticeRule.message`. `delivered` no se dice.
     static func describe(_ n: VaultNotice, into c: UNMutableNotificationContent) {
         guard NoticeRule.announces(n.ev) else { return hush(c) }
-        let base = n.ev == evNeedsRoot ? "notif_needs_root" : "notif_updated"
-        c.title = n.device.map { t(base + "_device_title", [$0]) } ?? t(base + "_title", [])
-        c.body = t(base + "_body", [n.version])
+        let m = NoticeRule.message(n, t)
+        c.title = m.title
+        c.body = m.body
     }
 
     /// Apunta un aviso como ya enseñado (lo contó el asunto), sin olvidar los demás.

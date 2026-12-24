@@ -1,6 +1,7 @@
 package com.dotrino.app
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
@@ -40,6 +41,14 @@ class NoticeNotificationTest {
     @Test fun anUpdateIsOneNotification() {
         PushService.notifyUpdated(ctx, VaultNotice(id = "u", ev = "updated", version = "1.0.0", from = "0.9.0", ts = 1))
         assertEquals(1, waitFor(1))
+    }
+
+    private fun titles() = manager.activeNotifications.map { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString() }
+
+    @Test fun aContestedPairingSaysSo() {
+        PushService.notifyUpdated(ctx, VaultNotice(id = "p", ev = "pairing-contested", version = "", from = "", ts = 3))
+        assertEquals(1, waitFor(1))
+        assertEquals(listOf(ctx.getString(R.string.notif_contested_title)), titles())
     }
 
     @Test fun whatAnUnattendedDeviceTookIsNone() {

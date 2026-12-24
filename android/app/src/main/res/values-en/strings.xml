@@ -70,6 +70,10 @@
     <string name="notif_needs_root_title">Your vault has an update waiting</string>
     <string name="notif_needs_root_device_title">%1$s has an update waiting</string>
     <string name="notif_needs_root_body">%1$s needs administrator rights: install it by hand on that machine.</string>
+    <string name="notif_contested_title">Two devices answered your invitation</string>
+    <string name="notif_contested_body">It was cancelled and neither got in. Create a new invitation.</string>
+    <string name="notif_nothing_title">News from your vault</string>
+    <string name="notif_nothing_body">Nothing to approve. Tap to see.</string>
     <!-- Barra nativa de Pedidos: mismos textos que <dotrino-support>. -->
     <!-- La app de identidad (dotrino-native/docs/DISENO.md §2.2). -->
     <string name="err_accounts">Could not read this phone\'s accounts (%1$s).</string>

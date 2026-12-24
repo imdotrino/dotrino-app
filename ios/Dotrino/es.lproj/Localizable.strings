@@ -71,6 +71,8 @@
 "notif_needs_root_title" = "Tu bóveda tiene una actualización pendiente";
 "notif_needs_root_device_title" = "%@ tiene una actualización pendiente";
 "notif_needs_root_body" = "La %@ necesita permisos de administrador: instálala a mano en esa máquina.";
+"notif_contested_title" = "Dos aparatos respondieron a tu invitación";
+"notif_contested_body" = "Se canceló y ninguno entró. Genera otra invitación.";
 "err_accounts_file" = "No se pudo leer la lista de cuentas de este teléfono (%1$@).";
 "ok" = "Aceptar";
 /* Barra nativa de Pedidos: mismos textos que <dotrino-support>. */

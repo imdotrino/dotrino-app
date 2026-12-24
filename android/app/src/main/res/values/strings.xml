@@ -70,6 +70,10 @@
     <string name="notif_needs_root_title">Tu bóveda tiene una actualización pendiente</string>
     <string name="notif_needs_root_device_title">%1$s tiene una actualización pendiente</string>
     <string name="notif_needs_root_body">La %1$s necesita permisos de administrador: instálala a mano en esa máquina.</string>
+    <string name="notif_contested_title">Dos aparatos respondieron a tu invitación</string>
+    <string name="notif_contested_body">Se canceló y ninguno entró. Genera otra invitación.</string>
+    <string name="notif_nothing_title">Novedades en tu bóveda</string>
+    <string name="notif_nothing_body">No hay nada que aprobar. Toca para ver.</string>
     <!-- Barra nativa de Pedidos: mismos textos que <dotrino-support>. -->
     <!-- La app de identidad (dotrino-native/docs/DISENO.md §2.2). -->
     <string name="err_accounts">No se pudieron leer las cuentas de este teléfono (%1$s).</string>
