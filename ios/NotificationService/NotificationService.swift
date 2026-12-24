@@ -18,6 +18,8 @@ final class NotificationService: UNNotificationServiceExtension {
     override func didReceive(_ request: UNNotificationRequest, withContentHandler handler: @escaping (UNNotificationContent) -> Void) {
         let c = (request.content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
         lock.withLock { deliver = handler; content = c }
+        // How the ring came, to give it back if a `delivered` subject hushed it and there is news.
+        let sound = c.sound, level = c.interruptionLevel
         // EL ASUNTO, ANTES QUE NADA (dueño, 2026-11-04: «que al menos tengan asunto, para ver
         // quién solicita qué»). Viene sellado a este teléfono en el timbre (vaultd ≥ 0.190.0) y
         // se abre sin red: la alerta dice el porqué aunque la bóveda no conteste a tiempo.
@@ -39,6 +41,7 @@ final class NotificationService: UNNotificationServiceExtension {
             // actualizó», o tiene una versión que no puede instalar sola; vaultd ≥ 0.147.0), no para pedir nada. Con pedidos, mandan los pedidos.
             if let n = subject.flatMap(VaultRing.notice) { Self.markShown(n.id) }
             let updated = Self.freshUpdate(notices)
+            if !items.isEmpty || updated != nil { c.sound = sound; c.interruptionLevel = level }
             if items.isEmpty, let updated {
                 Self.describe(updated, into: c)
                 c.subtitle = RequestText.profilesOf([updated.id], names) ?? ""
@@ -103,17 +106,20 @@ final class NotificationService: UNNotificationServiceExtension {
         }
     }
 
+    /// Only for a `delivered` subject: iOS cannot drop a visible alert, so it goes as quiet as it
+    /// allows (no sound, passive: no banner, it stays in Notification Center).
+    static func hush(_ c: UNMutableNotificationContent) {
+        c.title = t("notif_nothing_title", [])
+        c.body = t("notif_nothing_body", [])
+        c.sound = nil
+        c.interruptionLevel = .passive
+    }
+
     /// Un aviso en la alerta. QUIÉN: la bóveda, o un aparato del acta que se nombra por su
-    /// etiqueta o su ID. QUÉ: se actualizó, necesita permisos de administrador, o (`delivered`)
-    /// un aparato desatendido se llevó claves sin pedir —porque lo tiene concedido—.
+    /// etiqueta o su ID. QUÉ: se actualizó o necesita permisos de administrador. `delivered`
+    /// no se dice (`NoticeRule`).
     static func describe(_ n: VaultNotice, into c: UNMutableNotificationContent) {
-        if n.ev == "delivered" {
-            let who = n.device ?? "?"
-            c.title = n.kind == "passwords" ? t("notif_delivered_passwords_title", [who])
-                : t("notif_delivered_secrets_title", [who, n.ns ?? "?"])
-            c.body = t("notif_delivered_body", [])
-            return
-        }
+        guard NoticeRule.announces(n.ev) else { return hush(c) }
         let base = n.ev == evNeedsRoot ? "notif_needs_root" : "notif_updated"
         c.title = n.device.map { t(base + "_device_title", [$0]) } ?? t(base + "_title", [])
         c.body = t(base + "_body", [n.version])
@@ -132,8 +138,8 @@ final class NotificationService: UNNotificationServiceExtension {
     static func freshUpdate(_ notices: [VaultNotice], defaults: UserDefaults = .standard) -> VaultNotice? {
         let key = "shownNotices"
         let shown = Set(defaults.stringArray(forKey: key) ?? [])
-        let updated = notices.filter { $0.ev == "updated" || $0.ev == evNeedsRoot || $0.ev == "delivered" }
-        let fresh = updated.filter { !shown.contains($0.id) }.max(by: { $0.ts < $1.ts })
+        let fresh = NoticeRule.fresh(notices, shown: shown)
+        let updated = NoticeRule.news(notices)
         if !updated.isEmpty { defaults.set(updated.map(\.id), forKey: key) }
         return fresh
     }

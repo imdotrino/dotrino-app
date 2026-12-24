@@ -44,9 +44,7 @@ class PushService : FirebaseMessagingService() {
         private const val PREFS = "push"
         private const val KEY_TOKEN = "fcmToken"
         private const val KEY_SHOWN = "shownNotices"
-        private const val EV_UPDATED = "updated"
         private const val EV_NEEDS_ROOT = "update-needs-root"
-        private const val EV_DELIVERED = "delivered"
 
         fun savedToken(ctx: Context): String? = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TOKEN, null)
 
@@ -103,7 +101,7 @@ class PushService : FirebaseMessagingService() {
          * instalar sola (vaultd ≥ 0.147.0). No pide nada: lo cuenta. Va en su propio aviso, para no pisar el de un pedido que siga esperando.
          */
         fun notifyUpdated(ctx: Context, notice: VaultNotice) {
-            if (notice.ev == EV_DELIVERED) return notifyDelivered(ctx, notice)
+            if (!NoticeRule.announces(notice.ev)) return
             ensureChannel(ctx)
             // QUIÉN: la bóveda, o un aparato del acta (un agente) que se nombra por su etiqueta
             // o su ID. QUÉ: ya se actualizó, o hay una versión que no puede instalar sola
@@ -130,35 +128,6 @@ class PushService : FirebaseMessagingService() {
                 .setContentIntent(pi)
                 .build()
             try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1002, n) } catch (_: SecurityException) {}
-        }
-
-        /**
-         * UN APARATO DESATENDIDO SE LLEVÓ CLAVES O UNA CONTRASEÑA (vaultd ≥ 0.190.0). No pidió
-         * permiso porque tiene `unattended`; esto lo cuenta. Nada que aprobar: abre la app.
-         */
-        fun notifyDelivered(ctx: Context, notice: VaultNotice) {
-            ensureChannel(ctx)
-            val who = notice.device ?: "?"
-            val title = if (notice.kind == "passwords") ctx.getString(R.string.notif_delivered_passwords_title, who)
-                else ctx.getString(R.string.notif_delivered_secrets_title, who, notice.ns ?: "?")
-            val body = ctx.getString(R.string.notif_delivered_body)
-            val open = Intent(ctx, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP }
-            val pi = PendingIntent.getActivity(ctx, 3, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val generic = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_vault)
-                .setContentTitle(ctx.getString(R.string.notif_delivered_generic)).build()
-            val n = NotificationCompat.Builder(ctx, CHANNEL)
-                .setSmallIcon(R.drawable.ic_vault)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setSubText(RequestText.profilesOf(listOf(notice.id), accountOf))
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setPublicVersion(generic)
-                .setAutoCancel(true)
-                .setContentIntent(pi)
-                .build()
-            try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1003, n) } catch (_: SecurityException) {}
         }
 
         /**
@@ -194,8 +163,8 @@ class PushService : FirebaseMessagingService() {
         fun freshUpdate(ctx: Context, notices: List<VaultNotice>): VaultNotice? {
             val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val shown = prefs.getStringSet(KEY_SHOWN, emptySet()) ?: emptySet()
-            val known = notices.filter { it.ev == EV_UPDATED || it.ev == EV_NEEDS_ROOT || it.ev == EV_DELIVERED }
-            val fresh = known.filter { it.id !in shown }.maxByOrNull { it.ts }
+            val fresh = NoticeRule.fresh(notices, shown)
+            val known = NoticeRule.news(notices)
             if (known.isNotEmpty()) prefs.edit().putStringSet(KEY_SHOWN, known.map { it.id }.toSet()).apply()
             return fresh
         }

@@ -64,8 +64,6 @@
     <string name="notif_tap">Toca para aprobar o denegar.</string>
     <string name="notif_delivered_passwords_title">%1$s se llevó una contraseña</string>
     <string name="notif_delivered_secrets_title">%1$s se llevó las claves de %2$s</string>
-    <string name="notif_delivered_body">Sin pedir permiso: este aparato lo tiene concedido. Si no lo reconoces, quítaselo desde la bóveda.</string>
-    <string name="notif_delivered_generic">Un aparato usó tus claves</string>
     <string name="notif_updated_title">Tu bóveda se actualizó</string>
     <string name="notif_updated_device_title">%1$s se actualizó</string>
     <string name="notif_updated_body">Ahora corre la %1$s.</string>
