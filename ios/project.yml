@@ -15,8 +15,8 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: P7G853375S
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: 0.4.34
-    CURRENT_PROJECT_VERSION: 18
+    MARKETING_VERSION: 0.4.35
+    CURRENT_PROJECT_VERSION: 19
 packages:
   # La librería nativa del ecosistema (repo dotrino-native): cripto, cable, cuentas, almacén. Como
   # submódulo en ../native, igual que las demás apps: la versión es la que fija el submódulo.
